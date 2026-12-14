@@ -1,0 +1,30 @@
+-- Run from the repo root: lua clicky-finder/test.lua
+CLICKY_FINDER_TEST = true
+package.loaded.mq = {}
+local M = dofile('clicky-finder/init.lua')
+
+local function eq(a, b, what) assert(a == b, what .. ': ' .. tostring(a) .. ' ~= ' .. tostring(b)) end
+
+-- FNV-1a 64 known answers
+eq(M.fnv(''), 0xcbf29ce484222325, 'fnv empty')
+eq(M.fnv('a'), 0xaf63dc4c8601ec8c, 'fnv a')
+
+-- every entry is a hex string under a 16-digit key; the data is not readable
+local n = 0
+for k, v in pairs(M.data) do
+    n = n + 1
+    assert(k:match('^%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x$'), 'key ' .. k)
+    assert(v:match('^%x+$') and #v % 2 == 0, 'payload of ' .. k)
+end
+assert(n >= 400, 'entries: ' .. n)
+
+-- decodes the real entries of two zones, and rejects a zone with none
+for _, z in ipairs({ 'poknowledge', 'bazaar' }) do
+    local x, y, zz, name = M.lookup(z)
+    assert(x and y and zz and name and #name > 0, 'decode ' .. z)
+    local x2 = M.lookup(z:upper()) -- the zone name is case-insensitive
+    eq(x2, x, 'case')
+end
+eq(M.lookup('notazone'), nil, 'unknown zone')
+eq(M.lookup(nil), nil, 'nil zone')
+print('ok: ' .. n .. ' entries')
