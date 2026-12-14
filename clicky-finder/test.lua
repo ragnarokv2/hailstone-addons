@@ -25,6 +25,18 @@ for _, z in ipairs({ 'poknowledge', 'bazaar' }) do
     local x2 = M.lookup(z:upper()) -- the zone name is case-insensitive
     eq(x2, x, 'case')
 end
+-- the kind letter: a made-up zone with a roaming and a fixed entry
+local function enc(zone, plain)
+    local ks, t = M.keystream(zone), {}
+    for i = 1, #plain do t[#t + 1] = string.format('%02x', plain:byte(i) ~ ks()) end
+    M.data[M.zone_key(zone)] = table.concat(t)
+end
+enc('testzone_a', 'r|0|0|0|A Test Wand')
+enc('testzone_b', 'k|-12.5|300|7.25|Another Wand')
+local rx, _, _, rn, roams = M.lookup('testzone_a')
+assert(rx == 0 and rn == 'A Test Wand' and roams == true, 'roaming entry')
+local fx, fy, fz, fname, froams = M.lookup('testzone_b')
+assert(fx == -12.5 and fy == 300 and fz == 7.25 and fname == 'Another Wand' and froams == false, 'fixed entry')
 eq(M.lookup('notazone'), nil, 'unknown zone')
 eq(M.lookup(nil), nil, 'nil zone')
 print('ok: ' .. n .. ' entries')

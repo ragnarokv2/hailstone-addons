@@ -17,6 +17,8 @@ distance, and, once you are close, the item's name.
 
 - The item's name shows from 200 units in. The thresholds are constants at the top of `clicky-finder/init.lua`.
 - In a zone with no entry the window says so and the dot is grey.
+- In some zones the server puts the item at a new place every time the zone starts. There is no spot to point to
+  there: the window shows the item's name, a grey dot and "Moves each time the zone starts".
 - There is no arrow: the script has no reliable bearing to a point. Hailstone gives scripts no ground-item view
   (the `Ground` TLO is missing), so it cannot know whether the item is spawned right now (it respawns every 6 hours).
   Close by it says "Here, or already picked up".
@@ -30,7 +32,7 @@ readable in the source, but anyone who reads the script can decode them.
 In Hailstone, open **Add-ons** on the login screen and paste:
 
 ```
-ragnarokv2/hailstone-addons@clicky-finder-v1.0.0
+ragnarokv2/hailstone-addons@clicky-finder-v1.0.1
 ```
 
 (`https://github.com/ragnarokv2/hailstone-addons` installs the newest release, whichever add-on that is.) Press Look,
@@ -45,7 +47,7 @@ Hailstone reads one manifest per release, so one release is one add-on: `tools/r
 builds the manifest and package with the client's `tools/make_addon.py` (`HAILSTONE_SRC` points at a client
 checkout) and publishes release `<name>-v<version>`.
 
-`lua clicky-finder/test.lua` runs the decoding checks (Lua 5.4; CI runs it).
+See `CHANGELOG.md`. `lua clicky-finder/test.lua` runs the decoding checks (Lua 5.4; CI runs it).
 
 ## License
 
