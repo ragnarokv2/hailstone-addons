@@ -6,6 +6,6 @@ set -eu
 name=$1; version=$2; desc=$3
 out=$(mktemp -d)
 python "$HAILSTONE_SRC/tools/make_addon.py" --name "$name" --kind script --version "$version" \
-    --caps read,ui,commands --required-tlos Me,Zone --suggested-tlos none \
+    --caps read,ui,commands,chat,events --required-tlos Me,Zone --suggested-tlos none \
     --author ragnarokv2 --description "$desc" --dir "$name" --out "$out"
 gh release create "$name-v$version" "$out"/* --title "$name $version" --notes "$desc"

@@ -19,10 +19,12 @@ distance, and, once you are close, the item's name.
 - In a zone with no entry the window says so and the dot is grey.
 - In some zones the server puts the item at a new place every time the zone starts. There is no spot to point to
   there: the window shows the item's name, a grey dot and "Moves each time the zone starts".
-- There is no arrow: the script has no reliable bearing to a point. Hailstone gives scripts no ground-item view
-  (the `Ground` TLO is missing), so it cannot know whether the item is spawned right now (it respawns every 6 hours).
-  Close by it says "Here, or already picked up".
-- `/clicky` shows or hides the window.
+- There is no arrow: the script has no reliable bearing to a point.
+- On a server that knows `#clicky_where` (BFEvolved), the window asks where the clicky lies now on zone-in, every 5
+  minutes and on `/clicky refresh`: moving clickies get a dot too, and a picked-up one shows "Picked up: back within
+  6 hours". Elsewhere it shows the built-in spot, and close by "Here, or already picked up" (Hailstone gives scripts
+  no ground-item view).
+- `/clicky` shows or hides the window; `/clicky refresh` asks the server again.
 
 The locations are obfuscated, not secured: they are keyed by a hash of the zone name and encrypted so they are not
 readable in the source, but anyone who reads the script can decode them.
@@ -32,11 +34,12 @@ readable in the source, but anyone who reads the script can decode them.
 In Hailstone, open **Add-ons** on the login screen and paste:
 
 ```
-ragnarokv2/hailstone-addons@clicky-finder-v1.0.1
+ragnarokv2/hailstone-addons@clicky-finder-v1.1.0
 ```
 
 (`https://github.com/ragnarokv2/hailstone-addons` installs the newest release, whichever add-on that is.) Press Look,
-then Install. It asks for `read` (your position and zone), `ui` (its window) and `commands` (`/clicky`). Start it with
+then Install. It asks for `read` (your position and zone), `ui` (its window), `commands` (`/clicky`), `chat` (to send
+`#clicky_where`) and `events` (to read the answer). Start it with
 `/lua run clicky-finder`.
 
 By hand: copy the `clicky-finder` folder into `scripts/lua/` (it needs only `init.lua`).

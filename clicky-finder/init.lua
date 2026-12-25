@@ -492,10 +492,30 @@ if CLICKY_FINDER_TEST then return M end -- the Lua test loads this file without 
 -- State ----------------------------------------------------------------------------------------
 local zone_short, target = nil, nil -- the zone last looked up, and its {x, y, z, name} (nil: none)
 local open = true
+-- The server's answer to #clicky_where for zone_short: nil until it answers (an older server never does, and the
+-- window then shows the built-in spot); else a list of {x, y, z, name}, empty when the clicky is picked up.
+local live, pending = nil, nil
+local ASK_EVERY_MS = 5 * 60 * 1000 -- asks again this often, so a pickup or respawn shows up
+local asked_at = nil
 
 local function tlo(fn)
     local ok, v = pcall(fn)
     if ok then return v end
+end
+
+-- "[ClickyFinder] <name>|<x>|<y>|<z>" for each clicky on the ground, or "[ClickyFinder] none".
+local function on_answer(_, rest)
+    if not pending then return end
+    if rest ~= 'none' then
+        local name, x, y, z = rest:match('^(.+)|(%-?[%d.]+)|(%-?[%d.]+)|(%-?[%d.]+)$')
+        if name then pending[#pending + 1] = { x = tonumber(x), y = tonumber(y), z = tonumber(z), name = name } end
+    end
+    live = pending
+end
+
+local function ask()
+    live, pending, asked_at = nil, {}, mq.gettime()
+    mq.cmd('/say #clicky_where') -- a # line: the server answers only you and says nothing aloud
 end
 
 local function colour(d)
@@ -504,6 +524,17 @@ local function colour(d)
     if d > CLOSE_MIN then return 0.20, 0.75, 0.25, 'near' end
     local pulse = 0.5 + 0.5 * math.sin(mq.gettime() * 2 * math.pi / PULSE_MS)
     return 0.30 + 0.20 * pulse, 0.80 + 0.20 * pulse, 0.30 + 0.20 * pulse, 'here'
+end
+
+local function grey(text, name)
+    ImGui.ColorButton('##dot', 0.4, 0.4, 0.4, 1, 0, 18, 18)
+    ImGui.SameLine()
+    if name then
+        ImGui.Text('%s', name)
+        ImGui.TextDisabled(text)
+    else
+        ImGui.TextDisabled(text)
+    end
 end
 
 local function draw()
@@ -515,39 +546,56 @@ local function draw()
         local short = tlo(function() return mq.TLO.Zone.ShortName() end)
         local px, py, pz = tlo(function() return mq.TLO.Me.X() end), tlo(function() return mq.TLO.Me.Y() end),
             tlo(function() return mq.TLO.Me.Z() end)
-        if short ~= zone_short then
-            zone_short = short
-            local x, y, z, name, roams = lookup(short)
-            target = x and { x = x, y = y, z = z, name = name, roams = roams } or nil
+        local spot = target -- the built-in spot, until the server answers
+        if live then
+            spot = nil
+            for _, c in ipairs(live) do -- the nearest, should a zone ever hold more than one
+                if px and (not spot or (c.x - px) ^ 2 + (c.y - py) ^ 2 < (spot.x - px) ^ 2 + (spot.y - py) ^ 2) then
+                    spot = c
+                end
+            end
         end
-        if not (short and px and py and pz) then
+        if not (short and px and py and pz) or short ~= zone_short then
             ImGui.TextDisabled('Waiting for the zone...')
-        elseif not target then
-            ImGui.ColorButton('##dot', 0.4, 0.4, 0.4, 1, 0, 18, 18)
-            ImGui.SameLine()
-            ImGui.TextDisabled('No hidden clicky in this zone')
-        elseif target.roams then
-            ImGui.ColorButton('##dot', 0.4, 0.4, 0.4, 1, 0, 18, 18)
-            ImGui.SameLine()
-            ImGui.Text('%s', target.name)
-            ImGui.TextDisabled('Moves each time the zone starts: no fixed spot')
+        elseif live and not spot then
+            if target then grey('Picked up: back within 6 hours', target.name)
+            else grey('No hidden clicky in this zone') end
+        elseif not spot then
+            grey('No hidden clicky in this zone')
+        elseif spot.roams then
+            grey('Moves each time the zone starts: no fixed spot', spot.name)
         else
-            local dx, dy, dz = target.x - px, target.y - py, target.z - pz
+            local dx, dy, dz = spot.x - px, spot.y - py, spot.z - pz
             local d = math.sqrt(dx * dx + dy * dy + dz * dz)
             local r, g, b = colour(d)
             ImGui.ColorButton('##dot', r, g, b, 1, 0, 18, 18)
             ImGui.SameLine()
             ImGui.Text('%.0f units', d)
-            if d <= NAME_SHOWN then ImGui.Text('%s', target.name) end
+            if d <= NAME_SHOWN then ImGui.Text('%s', spot.name) end
             if d <= CLOSE_MIN then
-                -- The script cannot see ground items, so it cannot tell whether it is spawned (6 h respawn).
-                ImGui.TextDisabled('Here, or already picked up')
+                ImGui.TextDisabled(live and 'Here' or 'Here, or already picked up')
             end
         end
     end
     ImGui.End()
 end
 
+mq.event('clickyfinder', '[ClickyFinder] #1#', on_answer)
 mq.imgui.init('clickyfinder', draw)
-mq.bind('/clicky', function() open = not open end) -- reopens the window after you close it
-while true do mq.delay(1000) end -- stays loaded for the window; /lua stop clicky-finder ends it
+-- /clicky shows or hides the window; /clicky refresh asks the server again
+mq.bind('/clicky', function(arg)
+    if arg == 'refresh' then ask() else open = not open end
+end)
+while true do -- stays loaded for the window; /lua stop clicky-finder ends it
+    local short = tlo(function() return mq.TLO.Zone.ShortName() end)
+    if short and short ~= zone_short then
+        zone_short = short
+        local x, y, z, name, roams = lookup(short)
+        target = x and { x = x, y = y, z = z, name = name, roams = roams } or nil
+        ask()
+    elseif short and open and asked_at and mq.gettime() - asked_at > ASK_EVERY_MS then
+        ask()
+    end
+    mq.doevents()
+    mq.delay(1000)
+end
